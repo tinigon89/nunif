@@ -598,6 +598,8 @@ def init_desktop_pipeline(
         depth_model.enable_ema(args.ema_decay, buffer_size=1)
         if args.state.get("convergence_model") is not None:
             args.state["convergence_model"].reset(enable_ema=True, decay=0.98)
+            # Fixed frame size in realtime: replay the SOD model as a CUDA graph (launch-bound otherwise)
+            args.state["convergence_model"].cuda_graph = True
 
         initial_mapper = args.state.setdefault("initial_mapper", args.mapper)
         mapper_arg = None if args.state.get("mapper_overridden") else initial_mapper

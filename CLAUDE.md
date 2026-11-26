@@ -46,6 +46,7 @@ windows_package\python\python.exe -m pip install --no-cache-dir --upgrade -r req
 
 - Các repo code model (`nagadomi_Depth-Anything_iw3_main`, `..._Depth-Anything-3_iw3_main`, `..._Video-Depth-Anything_iw3_main`...) được torch.hub cache trong `iw3\pretrained_models\hub`. torch.hub **không tự cập nhật** cache này.
 - Khi upstream đổi hub repo (ví dụ thêm Ultimate DAV2) sẽ gặp lỗi kiểu `Cannot find callable UltimateDAV2 in hubconf`. Cách sửa chuẩn: chạy `windows_package\python\python.exe -m iw3.update_hub` (lệnh mới từ 2026-10-16, chỉ làm mới cache hub; `update.bat` của upstream cũng gọi nó và không tải sẵn model nữa). Xóa thư mục cache rồi để torch.hub tải lại cũng được. Kiểm tra nhanh bằng cách so `hubconf.py` trong cache với bản raw trên GitHub.
+- `update_hub` gọi GitHub API nhiều lần; hạn mức ẩn danh 60 lượt/giờ dễ cạn, khi đó torch.hub ném `KeyError: 'Authorization'` (lỗi của torch khi thử lại). Chạy kèm token: `GITHUB_TOKEN="$(gh auth token --user tinigon89)" windows_package/python/python.exe -m iw3.update_hub`.
 - Ultimate DAV2 (cc-by-nc) đã tải ngày 2026-10-12 vào `checkpoints` với tên `ultimate_dav2_vits_INet_UL`, `ultimate_dav2_vits_INet_quality`, `ultimate_dav2_vitB_INet_quality` (.safetensors). Đo được UL 7.3 ms, S 8.0 ms, B 8.8 ms, pipeline 50 đến 56 fps, ngang Any_V2_S.
 
 ## Kiểm thử và lint
@@ -54,13 +55,15 @@ windows_package\python\python.exe -m pip install --no-cache-dir --upgrade -r req
   `windows_package\python\python.exe -m pytest iw3/tests -k desktop -q`
   (chạy cả bộ iw3: `-m pytest iw3/tests -m "not slow"`; các test smoke cần video mẫu và lâu).
 - Lint: `windows_package\python\python.exe -m ruff check --fix <file>` rồi `ruff format <file>`. ruff đã cài trong Python đóng gói. `.flake8` cũ không còn là chuẩn.
-- Đồng bộ upstream gần nhất: 2026-11-03 (upstream dev c57c9892), không xung đột.
+- Đồng bộ upstream gần nhất: 2026-11-26 (upstream dev 9e1e1868), xung đột ở `iw3/desktop/utils.py` và `local_viewer.py`. Upstream đã tách hàm chính thành `init_desktop_pipeline` / `run_desktop_processing_loop`; phần riêng của fork trong `utils.py` chỉ còn: import `params`, `adjust_param`, cập nhật `args.state["fps_stats"]` trong vòng lặp, và khối tạo `LocalViewer`. Khi xung đột lần sau, lấy `utils.py` của upstream rồi gắn lại bốn phần này.
+- `windows_package/setenv.bat` là skip-worktree; nếu upstream sửa file đó thì `git merge --ff-only` báo "local changes would be overwritten": `git update-index --no-skip-worktree`, `git stash push -- windows_package/setenv.bat`, merge, `git stash pop`, rồi `--skip-worktree` lại. Giữ stash trong lúc chuyển nhánh.
+- Gỡ gói cũ khi đồng bộ: `python -m pip uninstall -y -r uninstall-packages.txt` trước khi cài requirements.
 - E2E Local Viewer: chạy `python -u -m iw3.desktop --local-viewer --screenshot wc_cuda ...` rồi đọc dòng `Estimated FPS` (phân cách bằng `\r`). Bơm sự kiện giả qua `wx.CallAfter` thay vì gửi phím chuột thật để không bấm nhầm vào desktop.
 - Có thể chụp framebuffer của viewer bằng `glReadPixels` sau `SetCurrent` để kiểm tra OSD bằng mắt.
 
 ## Tính năng riêng trên dev-jk (iw3/desktop)
 
-- Hotkey chỉnh thông số, bước nhảy và dải trong `iw3/desktop/params.py`: `[` / `]` 3D Strength ±0.1; `Ctrl+[` / `Ctrl+]` Foreground Scale ±0.5 (cập nhật luôn `args.mapper`); `Alt+[` / `Alt+]` Convergence ±0.1. Cả sáu là **global hotkey** (RegisterHotKey) khi viewer đang chạy, nhận ở mọi cửa sổ và bị lấy khỏi app khác tới khi đóng viewer. Mã phím theo layout US (VK_OEM_4 / VK_OEM_6). GUI đồng bộ ô tương ứng qua `args.state["on_param_changed"](name, value)`.
+- Hotkey chỉnh thông số, bước nhảy và dải trong `iw3/desktop/params.py`: `[` / `]` 3D Strength ±0.1; `Ctrl+[` / `Ctrl+]` Foreground Scale ±0.5 (cập nhật luôn `args.mapper`); `Alt+[` / `Alt+]` Convergence ±0.1. Cả sáu là **global hotkey** (RegisterHotKey) khi viewer đang chạy, nhận ở mọi cửa sổ và bị lấy khỏi app khác tới khi đóng viewer. Mã phím theo layout US (VK_OEM_4 / VK_OEM_6). `adjust_param` gọi `update_runtime_stream_settings` của upstream nên mapper và model hội tụ sod_v1 cùng được cập nhật; GUI tự đọc lại giá trị mỗi giây (cơ chế của upstream) nên fork không còn hook GUI riêng.
 - `F` (viewer có focus) bật tắt OSD cố định `FPS 57 | capture 60 | render 57` = Estimated / Screenshot / Streaming FPS, cập nhật mỗi giây; OSD tạm 3 giây của phím khác được ưu tiên hiện trước rồi dòng FPS quay lại.
 - `C` bật tắt click-through, chỉ khi viewer có focus. Click trái, click phải, lăn chuột trong viewer được chuyển sang monitor đang capture qua SendInput (`iw3/desktop/click_through.py`). Gửi nhấn và nhả cùng lúc lúc nhả chuột, trả con trỏ và focus về viewer sau mỗi click. Tắt khi capture theo Window Name.
 - OSD: `set_status` của cửa sổ viewer vẽ chữ đè lên khung hình 3 giây, mỗi mắt một lần (SBS hai nửa, TB trên dưới, anaglyph một lần). Viewer tự vẽ lại khung cuối khi OSD xuất hiện hoặc hết hạn.
@@ -71,6 +74,8 @@ windows_package\python\python.exe -m pip install --no-cache-dir --upgrade -r req
 - Dùng `wc_cuda`. wc_mp chỉ 27 đến 35 fps vì copy CPU 35 ms mỗi khung 4K.
 - Any_V2_S 10 ms, Any_B 9.6 ms, Any_V2_N_B 8.7 ms, Distill_Any_S 7.3 ms, VDA_Stream_S 14 ms, ZoeD_Any_N 24 ms, Any_V3_Mono 22 ms và pipeline chỉ 26 đến 28 fps dù hạ độ phân giải. Model Base chạy gần bằng Small ở độ phân giải 392.
 - Local Viewer đạt 59 fps với torch 2.13 trở lên. Với torch 2.7.1 trước đây bị kẹt 45 fps do `SwapBuffers` chờ vsync giữ GIL.
+- Sau đồng bộ 2026-11-26 (EcoQoS opt-out và các tối ưu của upstream), Estimated FPS với cửa sổ tự vẽ 60 Hz: Ultimate_DAV2_B constant 82 đến 86, Any_V2_S 75 đến 78; viewer giữ 59. Bảng GPU bên dưới đo trước đợt này.
+- **sod_v1 cắt đôi FPS**: Ultimate_DAV2_B + sod_v1 chỉ 36. `ConvergenceEstimator` tốn 12.6 ms (model SOD 8.9 ms) và `depth_position_from_ratio` ép CPU chờ GPU mỗi khung vì `d[mask]` và `d.numel() == 0` (đo: lời gọi bị chặn 36 ms sau hàng đợi GPU, op bất đồng bộ 0 ms). Chưa sửa; hướng sửa: `nanquantile` trên tensor kích thước cố định, `torch.where` cho trường hợp rỗng.
 - Hạ độ phân giải màn hình, giảm Depth Resolution, tắt Edge Fix, đổi stereo method đều không tăng FPS đáng kể. Không gợi ý những cách đó.
 - torch.compile cần `windows_package\torch_compile\install_python_dev.bat` vì Python embeddable thiếu `Python.h`. Lợi ích thấp với V2_S.
 - Virtual Desktop Streamer chạy nền và mã hóa 4K làm FPS tụt khoảng 15. Khi đó đặt Streaming FPS 48 cho phim 24 fps.

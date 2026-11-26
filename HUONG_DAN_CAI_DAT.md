@@ -8,6 +8,7 @@ Dùng **iw3-desktop** (bản `dev-jk`) để chuyển màn hình Windows sang 3D
 |---|---|
 | Windows 10 hoặc 11 | |
 | Card NVIDIA RTX | Có card càng mạnh, FPS càng cao. |
+| Không dùng card AMD | nunif chỉ hỗ trợ card AMD trên **Linux** (qua ROCm). Trên Windows, card AMD bị bỏ qua và iw3 chạy bằng CPU, quá chậm để xem trực tiếp. |
 | Ổ đĩa trống khoảng 15 GB | Thư viện khoảng 6 GB, model khoảng 3 GB. |
 | Kính VR | Pico 4 hoặc Meta Quest. |
 | Ứng dụng Virtual Desktop | Ứng dụng trả phí, mua trên Pico Store hoặc Meta Store. |

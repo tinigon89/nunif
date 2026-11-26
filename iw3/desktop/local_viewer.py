@@ -176,6 +176,7 @@ class GLCanvas(glcanvas.GLCanvas):
         polling_interval=POLLING_INTERVAL,
         mouse_forwarder=None,
         stereo_layout="sbs",
+        fit_window=False,
     ):
         attribs = [
             glcanvas.WX_GL_RGBA,
@@ -196,6 +197,7 @@ class GLCanvas(glcanvas.GLCanvas):
         self.use_cuda = use_cuda
         self.device_id = device_id
         self.polling_interval = polling_interval
+        self.fit_window = fit_window
         self.cuda_resource = None
         self._cudart = None
         # click_through.MouseForwarder or None; forwards clicks to the captured screen
@@ -417,13 +419,17 @@ class GLCanvas(glcanvas.GLCanvas):
         GL.glEnable(GL.GL_TEXTURE_2D)
         GL.glBindTexture(GL.GL_TEXTURE_2D, self.tex_id)
 
-        scale = min(W / self.tex_w, H / self.tex_h)
-        draw_w = self.tex_w * scale
-        draw_h = self.tex_h * scale
-        x0 = (W - draw_w) / 2
-        y0 = (H - draw_h) / 2
-        x1 = x0 + draw_w
-        y1 = y0 + draw_h
+        if self.fit_window:
+            x0, y0 = 0, 0
+            x1, y1 = W, H
+        else:
+            scale = min(W / self.tex_w, H / self.tex_h)
+            draw_w = self.tex_w * scale
+            draw_h = self.tex_h * scale
+            x0 = (W - draw_w) / 2
+            y0 = (H - draw_h) / 2
+            x1 = x0 + draw_w
+            y1 = y0 + draw_h
 
         self._draw_textured_quad(x0, y0, x1, y1)
 
@@ -706,6 +712,7 @@ class LocalViewerWindow(wx.Frame):
         fps_provider=None,
         mouse_forwarder=None,
         stereo_layout="sbs",
+        fit_window=False,
     ):
         super().__init__(None, title=WINDOW_TITLE, size=size, style=wx.DEFAULT_FRAME_STYLE | wx.CLIP_CHILDREN)
         self.mouse_forwarder = mouse_forwarder
@@ -722,6 +729,7 @@ class LocalViewerWindow(wx.Frame):
             polling_interval=polling_interval,
             mouse_forwarder=mouse_forwarder,
             stereo_layout=stereo_layout,
+            fit_window=fit_window,
         )
         # callable(param_name, delta) -> new value, or None when adjustment is not supported
         self.on_adjust = on_adjust
@@ -863,6 +871,7 @@ class LocalViewer:
         fps_provider=None,
         mouse_forwarder=None,
         stereo_layout="sbs",
+        fit_window=False,
         **_unsupported_kwargs,
     ):
         self.width = width
@@ -880,6 +889,7 @@ class LocalViewer:
         self.fps_provider = fps_provider
         self.mouse_forwarder = mouse_forwarder
         self.stereo_layout = stereo_layout
+        self.fit_window = fit_window
 
     def stop(self):
         with self.op_lock:
@@ -903,6 +913,7 @@ class LocalViewer:
                     fps_provider=self.fps_provider,
                     mouse_forwarder=self.mouse_forwarder,
                     stereo_layout=self.stereo_layout,
+                    fit_window=self.fit_window,
                 )
                 self.window.Show()
                 self.initialized = True
@@ -1018,6 +1029,7 @@ def _test():
     parser.add_argument("--cuda", action="store_true", help="use cudaMemcpy")
     parser.add_argument("--size", choices=["hd", "4k", "8k"], default="4k", help="frame size")
     parser.add_argument("--fps", type=int, default=2000, help="frame interval")
+    parser.add_argument("--fit-window", action="store_true", help="fit window")
     args = parser.parse_args()
 
     # 4K(SBS)
@@ -1033,7 +1045,9 @@ def _test():
 
     def main():
         lock = threading.RLock()
-        server = LocalViewer(lock, width=W, height=H, use_cuda=args.cuda, uncap_fps=True, polling_interval=0)
+        server = LocalViewer(
+            lock, width=W, height=H, use_cuda=args.cuda, uncap_fps=True, polling_interval=0, fit_window=args.fit_window
+        )
         server.start()
         time.sleep(2)
         frames = torch.rand(4, 3, H, W).cuda()

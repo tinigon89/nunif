@@ -191,6 +191,16 @@
 "Adjustment": "Điều chỉnh"
 "Fine Adjustment": "Chỉnh tinh"
 "Align to Step": "Làm tròn theo bước"
+"Use a fine step of {} for the arrow buttons": "Dùng bước nhỏ {} cho nút mũi tên"
+"Round the values to a multiple of the current step": "Làm tròn các giá trị về bội số của bước hiện tại"
+
+# Local Viewer hotkey hints in the Adjustment panel (iw3/desktop/hotkey_hints.py)
+"Hotkeys (any window):": "Phím tắt (mọi cửa sổ):"
+"In the Local Viewer window:": "Trong cửa sổ Local Viewer:"
+"show FPS": "hiện FPS"
+"click-through": "click xuyên"
+"fullscreen": "toàn màn hình"
+"Hotkey:": "Phím tắt:"
 
 "Media Directory": "Thư mục media"
 "Please select a valid Media Directory.": "Hãy chọn một thư mục media hợp lệ."

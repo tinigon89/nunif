@@ -53,6 +53,10 @@ from .utils import (
     IW3U,
 )
 
+try:
+    from . import hotkey_hints
+except ImportError:  # Local Viewer (OpenGL) not available
+    hotkey_hints = None
 
 CONFIG_DIR = ensure_home_dir("iw3", path.join(path.dirname(__file__), "..", "..", "tmp"))
 CONFIG_PATH = path.join(CONFIG_DIR, "iw3-desktop.cfg")
@@ -289,6 +293,19 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         self.set_flat_size(self.tgl_adj_fine)
         self.set_flat_size(self.btn_adj_align)
 
+        # Local Viewer hotkey hints; shown only in Local Viewer mode (see on_click_btn_start)
+        self.lbl_adj_hotkeys = wx.StaticText(self.grp_adjustment, label="")
+        self.lbl_adj_hotkeys.SetForegroundColour(wx.Colour(0xA0, 0xA0, 0xA0))
+        hint_font = self.lbl_adj_hotkeys.GetFont()
+        hint_font.SetPointSize(max(hint_font.GetPointSize() - 1, 7))
+        self.lbl_adj_hotkeys.SetFont(hint_font)
+        if hotkey_hints is not None:
+            self.sld_adj_divergence.SetToolTip(hotkey_hints.param_tooltip("divergence", T))
+            self.sld_adj_convergence.SetToolTip(hotkey_hints.param_tooltip("convergence", T))
+            self.sld_adj_foreground_scale.SetToolTip(hotkey_hints.param_tooltip("foreground_scale", T))
+            self.tgl_adj_fine.SetToolTip(hotkey_hints.fine_adjustment_tooltip(T, DIVERGENCE_INC_FINE))
+            self.btn_adj_align.SetToolTip(hotkey_hints.align_tooltip(T))
+
         layout = wx.GridBagSizer(vgap=5, hgap=4)
         layout.SetEmptyCellSize((0, 0))
         layout.Add(self.lbl_adj_divergence, (0, 0), flag=wx.ALIGN_CENTER_VERTICAL)
@@ -303,9 +320,12 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         layout.Add(self.cbo_adj_edge_dilation_y, (1, 4), flag=wx.EXPAND)
         layout.Add(self.tgl_adj_fine, (2, 0), flag=wx.EXPAND)
         layout.Add(self.btn_adj_align, (2, 1), flag=wx.EXPAND)
+        self._adj_grid = layout
 
         sizer_adjustment = wx.StaticBoxSizer(self.grp_adjustment, wx.VERTICAL)
         sizer_adjustment.Add(layout, 1, wx.ALL | wx.EXPAND, 4)
+        # outside the grid and wrapped to its width, so the hints never widen the panel
+        sizer_adjustment.Add(self.lbl_adj_hotkeys, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
 
         # options
 
@@ -658,6 +678,7 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         self.grp_processor.Hide()
         self.grp_network.Hide()
         self.grp_adjustment.Show()
+        self.update_hotkey_hints(show=bool(getattr(self.args, "local_viewer", False)))
         self.sync_adj_controls(to=True)
         refresh_layouts(self)
         wx.CallAfter(refresh_layouts, self)
@@ -842,6 +863,13 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
             self.sld_adj_divergence.SetIncrement(DIVERGENCE_INC_DEFAULT)
             self.sld_adj_convergence.SetIncrement(CONVERGENCE_INC_DEFAULT)
             self.sld_adj_foreground_scale.SetIncrement(FOREGROUNDSCALE_INC_DEFAULT)
+
+    def update_hotkey_hints(self, show):
+        show = show and hotkey_hints is not None
+        if show:
+            self.lbl_adj_hotkeys.SetLabel(hotkey_hints.global_hint(T) + "\n" + hotkey_hints.viewer_hint(T))
+            self.lbl_adj_hotkeys.Wrap(self._adj_grid.GetMinSize().width)
+        self.lbl_adj_hotkeys.Show(show)
 
     def on_toggle_finetuning(self, event):
         # Fine-tuning spin controls

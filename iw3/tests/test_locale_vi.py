@@ -6,7 +6,13 @@ from os import path
 from iw3.locales import LOCALES
 
 ROOT = path.join(path.dirname(__file__), "..", "..")
-GUI_FILES = ["iw3/gui.py", "iw3/desktop/gui.py", "iw3/desktop/gui_shared.py", "iw3/player/gui.py"]
+GUI_FILES = [
+    "iw3/gui.py",
+    "iw3/desktop/gui.py",
+    "iw3/desktop/gui_shared.py",
+    "iw3/desktop/hotkey_hints.py",
+    "iw3/player/gui.py",
+]
 NOT_TRANSLATED = {"", "Y", "torch.compile"}  # empty label, axis name, library name
 
 

@@ -1,6 +1,6 @@
 import unittest
 
-from iw3.desktop.local_viewer import OSD_DURATION, OSD_REL_HEIGHT, OSD_REL_TOP, osd_quads
+from iw3.desktop.local_viewer import OSD_DURATION, OSD_REL_HEIGHT, OSD_REL_TOP, image_rect, osd_quads
 
 
 class OsdQuadsTest(unittest.TestCase):
@@ -41,6 +41,16 @@ class OsdQuadsTest(unittest.TestCase):
         x, y, w, h = quads[0]
         self.assertLessEqual(w, 500 * 0.9)
         self.assertGreaterEqual(x, 0)
+
+
+class ImageRectTest(unittest.TestCase):
+    def test_keeps_aspect_and_centers(self):
+        # a 32:9 Full SBS image in a 16:9 window: full width, letterboxed
+        self.assertEqual(image_rect(1600, 900, 3840, 1080, fit_window=False), (0, 225, 1600, 450))
+
+    def test_fit_window_fills_the_window(self):
+        # Fit Window stretches to the whole window; the OSD is placed in the same rectangle
+        self.assertEqual(image_rect(1600, 900, 3840, 1080, fit_window=True), (0, 0, 1600, 900))
 
 
 if __name__ == "__main__":

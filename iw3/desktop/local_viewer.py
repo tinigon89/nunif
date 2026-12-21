@@ -419,19 +419,8 @@ class GLCanvas(glcanvas.GLCanvas):
         GL.glEnable(GL.GL_TEXTURE_2D)
         GL.glBindTexture(GL.GL_TEXTURE_2D, self.tex_id)
 
-        if self.fit_window:
-            x0, y0 = 0, 0
-            x1, y1 = W, H
-        else:
-            scale = min(W / self.tex_w, H / self.tex_h)
-            draw_w = self.tex_w * scale
-            draw_h = self.tex_h * scale
-            x0 = (W - draw_w) / 2
-            y0 = (H - draw_h) / 2
-            x1 = x0 + draw_w
-            y1 = y0 + draw_h
-
-        self._draw_textured_quad(x0, y0, x1, y1)
+        x0, y0, draw_w, draw_h = image_rect(W, H, self.tex_w, self.tex_h, self.fit_window)
+        self._draw_textured_quad(x0, y0, x0 + draw_w, y0 + draw_h)
 
         self.draw_osd((x0, y0, draw_w, draw_h))
 
@@ -577,6 +566,17 @@ OSD_REL_TOP = 0.04  # top margin relative to the eye cell height
 OSD_MAX_REL_WIDTH = 0.9  # box width cap relative to the eye cell width
 OSD_FONT_PX = 40
 OSD_PADDING_PX = 14
+
+
+def image_rect(win_w, win_h, tex_w, tex_h, fit_window):
+    """Where the frame is drawn in the window: (x, y, w, h). Fit Window stretches it to the whole window,
+    otherwise it keeps its aspect ratio, centered."""
+    if fit_window:
+        return (0, 0, win_w, win_h)
+    scale = min(win_w / tex_w, win_h / tex_h)
+    w = tex_w * scale
+    h = tex_h * scale
+    return ((win_w - w) / 2, (win_h - h) / 2, w, h)
 
 
 def osd_quads(draw_rect, layout, text_aspect):

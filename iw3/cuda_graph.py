@@ -1,3 +1,5 @@
+import contextlib
+import gc
 import sys
 from types import SimpleNamespace
 
@@ -8,6 +10,19 @@ def _map_tensors(out, fn):
     if torch.is_tensor(out):
         return fn(out)
     return {k: fn(v) for k, v in out.items() if torch.is_tensor(v)}
+
+
+@contextlib.contextmanager
+def _no_garbage_collection():
+    # An old graph in a reference cycle, destroyed by the garbage collector during a capture, ruins the capture
+    enabled = gc.isenabled()
+    gc.collect()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if enabled:
+            gc.enable()
 
 
 class CudaGraphForward:
@@ -34,6 +49,7 @@ class CudaGraphForward:
         # thread_local: the screenshot thread may allocate CUDA memory during the capture.
         # cache_enabled=False: the graph must not reference weights cast by an outer autocast context.
         with (
+            _no_garbage_collection(),
             torch.autocast(
                 "cuda",
                 enabled=torch.is_autocast_enabled("cuda"),
@@ -59,10 +75,16 @@ class CudaGraphForward:
             if len(self.graphs) >= self.MAX_GRAPHS:
                 torch.cuda.synchronize(x.device)
                 self.graphs.pop(next(iter(self.graphs)))
+            stream = torch.cuda.current_stream(x.device)
             try:
                 entry = self._capture(x)
             except Exception as e:  # noqa: BLE001
                 print(f"CUDA graph capture failed, using eager mode: {e!r}", file=sys.stderr)
+                # If ending the capture failed, torch is still on the capture stream, and the CUDA error
+                # is reported once more by the next kernel launch
+                torch.cuda.set_stream(stream)
+                with contextlib.suppress(Exception):
+                    torch.zeros(1, device=x.device).add_(1)
                 self.failed = True
                 self.graphs.clear()
                 return self.eager_forward(x)

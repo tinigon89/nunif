@@ -1,3 +1,4 @@
+import gc
 import unittest
 
 import torch
@@ -84,6 +85,44 @@ class CudaGraphForwardTest(unittest.TestCase):
         with torch.inference_mode(), torch.autocast("cuda"):
             self.assertTrue(torch.equal(fwd(x)["depth"], net(x)["depth"]))
         self.assertEqual(len(fwd.graphs), 0)
+
+    def test_old_graph_in_a_reference_cycle(self):
+        # If Python's garbage collector destroys an old graph during a capture, the capture is lost
+        net = CountingNet().cuda()
+        gc.disable()
+        self.addCleanup(gc.enable)
+        old = CudaGraphForward(net.forward)
+        self.run_frames(old, 16, old.STABLE_FRAMES + 1)
+        old.cycle = old
+        del old
+
+        def forward(x):
+            if torch.cuda.is_current_stream_capturing():
+                gc.collect()
+            return net(x)
+
+        fwd = CudaGraphForward(forward)
+        self.run_frames(fwd, 16, fwd.STABLE_FRAMES + 1)
+        self.assertEqual(len(fwd.graphs), 1)
+
+    def test_invalidated_capture_falls_back_to_eager(self):
+        # Unlike a Python error, this breaks the capture itself, so ending it fails too
+        net = CountingNet().cuda()
+
+        def forward(x):
+            if torch.cuda.is_current_stream_capturing():
+                try:
+                    torch.cuda.synchronize()
+                except Exception:  # noqa: BLE001, S110
+                    pass
+            return net(x)
+
+        stream = torch.cuda.current_stream()
+        fwd = CudaGraphForward(forward)
+        self.run_frames(fwd, 16, fwd.STABLE_FRAMES * 2)
+        self.assertEqual(torch.cuda.current_stream(), stream)
+        x = torch.rand(1, 3, 24, 24, device="cuda")
+        self.assertTrue(torch.equal(fwd(x)["depth"], net(x)["depth"]))
 
 
 @unittest.skipUnless(torch.cuda.is_available(), "CUDA required")

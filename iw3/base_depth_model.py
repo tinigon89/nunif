@@ -18,6 +18,7 @@ from nunif.models.utils import compile_function, compile_model
 from nunif.utils.downloader import CheckpointDownloader
 from nunif.utils.ui import HiddenPrints, TorchHubDir
 
+from .cuda_graph import CudaGraphForward
 from .depth_scaler import EMAMinMaxScaler
 from .hub_dir import HUB_MODEL_DIR
 
@@ -357,6 +358,22 @@ class BaseDepthModel(metaclass=ABCMeta):
             self.model = self.model_backup
             self.model_backup = None
         self.clear_compiled_depth_aa()
+
+    def cuda_graph_supported(self) -> bool:
+        # This can be overridden
+        return False
+
+    def cuda_graph_enabled(self) -> bool:
+        return isinstance(getattr(self.model, "forward", None), CudaGraphForward)
+
+    def set_cuda_graph(self, enabled: bool) -> None:
+        """Replay the model as a CUDA graph. For realtime use with a fixed frame size."""
+        if self.cuda_graph_enabled():
+            if not enabled:
+                del self.model.forward  # back to the class method
+        elif enabled and self.cuda_graph_supported() and self.model_backup is None:
+            if self.device.type == "cuda" and not isinstance(self.model, DeviceSwitchInference):
+                self.model.forward = CudaGraphForward(self.model.forward)
 
     @abstractmethod
     def infer(

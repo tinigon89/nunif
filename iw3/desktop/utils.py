@@ -648,6 +648,8 @@ def init_desktop_pipeline(
                 draw_cursor_enabled=not args.disable_draw_cursor,
             )
 
+        # Fixed frame size in realtime: spares the CPU from launching every kernel of the depth model
+        depth_model.set_cuda_graph(not args.compile)
         if args.compile:
             depth_model.compile()
             if side_model is not None and not isinstance(side_model, DeviceSwitchInference):
@@ -766,6 +768,7 @@ def cleanup_desktop_pipeline(pipeline: SimpleNamespace | None, depth_model: Any)
     if pipeline is not None and pipeline.screenshot_thread is not None:
         pipeline.screenshot_thread.stop()
     depth_model.clear_compiled_model()
+    depth_model.set_cuda_graph(False)
     depth_model.reset()
     gc_collect()
 

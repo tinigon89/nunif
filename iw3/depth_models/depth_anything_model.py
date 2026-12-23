@@ -386,6 +386,9 @@ class DepthAnythingModel(BaseDepthModel):
     def has_auto_download(cls, model_type: str) -> bool:
         return model_type in AUTO_DOWNLOAD_MODELS
 
+    def cuda_graph_supported(self) -> bool:
+        return True
+
     @classmethod
     def is_small(cls, model_type: str) -> bool:
         return model_type in SMALL_MODELS

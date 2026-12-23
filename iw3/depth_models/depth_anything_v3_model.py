@@ -301,6 +301,10 @@ class DepthAnythingV3MonoModel(BaseDepthModel):
     def has_auto_download(cls, model_type: str) -> bool:
         return cls.supported(model_type)
 
+    def cuda_graph_supported(self) -> bool:
+        # Large is limited by the GPU, not by launching kernels
+        return self.model_type in ANY_VIEW_MODELS
+
     @classmethod
     def is_small(cls, model_type: str) -> bool:
         return model_type in SMALL_MODELS

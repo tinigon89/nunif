@@ -25,6 +25,7 @@ from nunif.utils.win32 import disable_win32_power_throttling, enable_win32_dpi_a
 
 from .. import models  # noqa
 from .. import utils as IW3U
+from ..depth_stabilizer import update_depth_stabilizer
 from ..player.server import (
     get_local_address,
     validate_bind_address_and_auth,
@@ -191,6 +192,12 @@ def create_parser():
         "--fit-window",
         action="store_true",
         help="Stretch image to fit the Local Viewer window ignoring aspect ratio",
+    )
+    parser.add_argument(
+        "--stable-depth",
+        action="store_true",
+        help="Keep things at their depth when something near appears, instead of moving the whole picture back. "
+        "Replaces Flicker Reduction",
     )
     add_desktop_stream_args(parser, default_port=1303)
     return parser
@@ -703,6 +710,9 @@ def run_desktop_processing_loop(
             with args.state["args_lock"]:
                 frame_args = copy.copy(args)
 
+            update_depth_stabilizer(
+                depth_model, getattr(frame_args, "stable_depth", False), frame, frame_args.ema_decay
+            )
             sbs = IW3U.process_image(frame, frame_args, depth_model, side_model, autocrop_uncrop=True)
             video_encoder = push_stream_frame(frame_sink, sbs, frame_args, tick, video_encoder=video_encoder)
 
@@ -769,6 +779,7 @@ def cleanup_desktop_pipeline(pipeline: SimpleNamespace | None, depth_model: Any)
         pipeline.screenshot_thread.stop()
     depth_model.clear_compiled_model()
     depth_model.set_cuda_graph(False)
+    update_depth_stabilizer(depth_model, False, None, 0)  # the GUI reuses the model
     depth_model.reset()
     gc_collect()
 

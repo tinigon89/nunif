@@ -190,6 +190,8 @@
 
 "Adjustment": "Điều chỉnh"
 "Fine Adjustment": "Chỉnh tinh"
+"Stable Depth": "Giữ ổn định độ sâu"
+"Keep things at their depth when something near appears. Replaces Flicker Reduction": "Giữ nguyên độ sâu của cảnh khi có vật ở gần xuất hiện. Dùng thay cho Giảm nhấp nháy"
 "Align to Step": "Làm tròn theo bước"
 "Use a fine step of {} for the arrow buttons": "Dùng bước nhỏ {} cho nút mũi tên"
 "Round the values to a multiple of the current step": "Làm tròn các giá trị về bội số của bước hiện tại"

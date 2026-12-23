@@ -290,6 +290,14 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         self.tgl_adj_fine = wx.ToggleButton(self.grp_adjustment, label=T("Fine Adjustment"), name="tgl_adj_fine")
         self.btn_adj_align = wx.Button(self.grp_adjustment, label=T("Align to Step"))
 
+        self.chk_adj_stable_depth = wx.CheckBox(
+            self.grp_adjustment, label=T("Stable Depth"), name="chk_adj_stable_depth"
+        )
+        self.chk_adj_stable_depth.SetValue(True)
+        self.chk_adj_stable_depth.SetToolTip(
+            T("Keep things at their depth when something near appears. Replaces Flicker Reduction")
+        )
+
         self.set_flat_size(self.tgl_adj_fine)
         self.set_flat_size(self.btn_adj_align)
 
@@ -320,6 +328,7 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         layout.Add(self.cbo_adj_edge_dilation_y, (1, 4), flag=wx.EXPAND)
         layout.Add(self.tgl_adj_fine, (2, 0), flag=wx.EXPAND)
         layout.Add(self.btn_adj_align, (2, 1), flag=wx.EXPAND)
+        layout.Add(self.chk_adj_stable_depth, (2, 2), (1, 3), flag=wx.ALIGN_CENTER_VERTICAL)
         self._adj_grid = layout
 
         sizer_adjustment = wx.StaticBoxSizer(self.grp_adjustment, wx.VERTICAL)
@@ -401,6 +410,7 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
         self.sld_adj_edge_dilation.Bind(wx.EVT_SPINCTRL, self.update_args_adjustment)
         self.cbo_adj_edge_dilation_y.Bind(wx.EVT_TEXT, self.update_args_adjustment)
         self.sld_adj_foreground_scale.Bind(wx.EVT_SPINCTRLDOUBLE, self.update_args_adjustment)
+        self.chk_adj_stable_depth.Bind(wx.EVT_CHECKBOX, self.update_args_adjustment)
 
         self.cbo_view_mode.Bind(wx.EVT_TEXT, self.on_text_changed_cbo_view_mode)
 
@@ -516,6 +526,7 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
             self.args.divergence = divergence
             self.args.convergence = convergence
             self.args.foreground_scale = foreground_scale
+            self.args.stable_depth = self.chk_adj_stable_depth.IsChecked()
 
             if edge_dilation_y:
                 try:
@@ -614,7 +625,7 @@ class MainFrame(wx.Frame, DesktopStreamGUIMixin):
                 password=password,
             )
 
-        parser.set_defaults(**defaults, **viewer_kwargs)
+        parser.set_defaults(**defaults, **viewer_kwargs, stable_depth=self.chk_adj_stable_depth.IsChecked())
         args = parser.parse_args()
         set_state_args(
             args,
